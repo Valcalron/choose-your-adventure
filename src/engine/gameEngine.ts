@@ -1,3 +1,5 @@
+import { STORY } from "../pages/story";
+import { normalizeMemories, remember, rememberPage } from "./memories";
 import type {
   Effect,
   GameState,
@@ -110,7 +112,8 @@ export const createInitialState = (character: PlayerCharacter): GameState =>
     flags: {},
     relationships: { friendOne: 5, friendTwo: 5 },
     inventory: [],
-    history: []
+    history: [],
+    memories: []
   });
 
 export const meetsRequirement = (
@@ -118,6 +121,9 @@ export const meetsRequirement = (
   requirement: Requirement
 ): boolean => {
   switch (requirement.type) {
+    case "memory":
+      return (state.memories ?? []).some((memory) => memory.id === requirement.id) ===
+        (requirement.present ?? true);
     case "origin":
       return state.character.origin === requirement.value;
     case "sex":
@@ -155,6 +161,13 @@ export const isChoiceAvailable = (
   );
 
 const applyEffect = (state: GameState, effect: Effect): GameState => {
+  if (effect.type === "remember") {
+    return remember(state, effect.memory, state.currentSceneId, state.elapsedHours);
+  }
+  if (effect.type === "flag_increment") {
+    const value = state.flags[effect.key];
+    return { ...state, flags: { ...state.flags, [effect.key]: (typeof value === "number" ? value : 0) + effect.amount } };
+  }
   if (effect.type === "flag") {
     return {
       ...state,
@@ -214,7 +227,7 @@ export const choose = (state: GameState, choice: StoryChoice): GameState => {
     throw new Error("This choice is not available.");
   }
 
-  const withChoiceEffects = (choice.effects ?? []).reduce(applyEffect, state);
+  const withChoiceEffects = (choice.effects ?? []).reduce(applyEffect, normalizeMemories(state));
   const conditionalRedirect = choice.conditionalRedirects?.find((redirect) =>
     redirect.requirements.every((requirement) =>
       meetsRequirement(withChoiceEffects, requirement)
@@ -241,7 +254,7 @@ export const choose = (state: GameState, choice: StoryChoice): GameState => {
       ? ":conditional"
       : "";
 
-  return {
+  const next: GameState = {
     ...withChanceEffects,
     currentSceneId: nextSceneId,
     elapsedHours: (withChanceEffects.elapsedHours ?? 0) + hoursPassed,
@@ -250,4 +263,5 @@ export const choose = (state: GameState, choice: StoryChoice): GameState => {
       `${state.currentSceneId}:${choice.id}${redirectMarker}`
     ]
   };
+  return rememberPage(next, STORY[nextSceneId]);
 };

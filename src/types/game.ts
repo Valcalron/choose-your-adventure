@@ -82,6 +82,19 @@ export type PlayerCharacter = {
   backgroundOrFunction: string;
 };
 
+export type EncounterMemory = {
+  id: string;
+  actor: string;
+  faction: "autobot" | "decepticon" | "human" | "independent";
+  tone: "positive" | "negative" | "neutral";
+  description: string;
+  sceneId: string;
+  // Older saves can establish that an event happened, but not its exact hour.
+  elapsedHour: number | null;
+};
+
+export type MemoryDefinition = Omit<EncounterMemory, "sceneId" | "elapsedHour">;
+
 export type GameState = {
   currentSceneId: string;
   character: PlayerCharacter;
@@ -92,9 +105,11 @@ export type GameState = {
   relationships: Record<string, number>;
   inventory: string[];
   history: string[];
+  memories: EncounterMemory[];
 };
 
 export type Requirement =
+  | { type: "memory"; id: string; present?: boolean }
   | { type: "origin"; value: Origin }
   | { type: "sex"; value: CharacterSex }
   | { type: "flag"; key: string; equals: boolean | string | number }
@@ -103,6 +118,7 @@ export type Requirement =
   | { type: "inventory"; item: string };
 
 export type Effect =
+  | { type: "remember"; memory: MemoryDefinition }
   | { type: "flag"; key: string; value: boolean | string | number }
   | { type: "flag_increment"; key: string; amount: number }
   | { type: "stat"; group: "faction" | "personality" | "relationship"; key: string; amount: number }
@@ -141,4 +157,8 @@ export type StoryScene = {
   body: string;
   choices: StoryChoice[];
   isEnding?: boolean;
+  // An observed encounter is recorded when this page is reached.
+  remember?: MemoryDefinition[];
+  // These passages appear only if their requirements are met.
+  memoryParagraphs?: { requirements: Requirement[]; body: string }[];
 };

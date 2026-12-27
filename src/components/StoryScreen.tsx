@@ -1,21 +1,28 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import InventoryPanel from "./InventoryPanel";
 import { getOutageEffect } from "../data/humanLocation";
-import { STORY } from "../data/storyNamedRoutes";
-import { choose, isChoiceAvailable } from "../engine/gameEngine";
+import { STORY } from "../pages/story";
+import { pagePath } from "../services/pageSession";
+import { choose, isChoiceAvailable, meetsRequirement } from "../engine/gameEngine";
 import { saveGame } from "../services/saveService";
 import type { GameState } from "../types/game";
 
 type Props = {
-  initialState: GameState;
+  state: GameState;
+  onStateChange: (next: GameState) => void;
   onRestart: () => void;
 };
 
-export default function StoryScreen({ initialState, onRestart }: Props) {
-  const [state, setState] = useState(initialState);
+export default function StoryScreen({ state, onStateChange, onRestart }: Props) {
   const [saveMessage, setSaveMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [memoriesOpen, setMemoriesOpen] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    setMemoriesOpen(false);
+  }, [state.currentSceneId]);
 
   const scene = STORY[state.currentSceneId];
   const friendOneName = state.character.friends?.[0]?.name ?? "Friend One";
@@ -183,10 +190,10 @@ The trio remains cautious, uncommitted, or not yet useful enough to justify deep
 
   const handleChoice = (choiceId: string) => {
     const selected = scene.choices.find((choice) => choice.id === choiceId);
-    if (!selected) return;
+    if (!selected || !isChoiceAvailable(state, selected)) return;
 
     const next = choose(state, selected);
-    setState(next);
+    onStateChange(next);
     setSaveMessage("");
   };
 
@@ -227,7 +234,10 @@ The trio remains cautious, uncommitted, or not yet useful enough to justify deep
     state.flags.chapter_one_complete === true
       ? Math.max(2, scene.chapter)
       : scene.chapter;
-  const bodyParagraphs = renderText(scene.body).split(/\n\s*\n/);
+  const memoryParagraphs = (scene.memoryParagraphs ?? [])
+    .filter((paragraph) => paragraph.requirements.every((requirement) => meetsRequirement(state, requirement)))
+    .map((paragraph) => paragraph.body);
+  const bodyParagraphs = renderText([scene.body, ...memoryParagraphs].join("\n\n")).split(/\n\s*\n/);
   const saveNotificationClass =
     saveMessage === "Game saved."
       ? "save-notification success"
@@ -254,6 +264,14 @@ The trio remains cautious, uncommitted, or not yet useful enough to justify deep
             </button>
             <button
               className="secondary-button compact"
+              onClick={() => setMemoriesOpen(!memoriesOpen)}
+              aria-expanded={memoriesOpen}
+              aria-controls="encounter-memories"
+            >
+              Memories
+            </button>
+            <button
+              className="secondary-button compact"
               onClick={handleSave}
               disabled={isSaving}
             >
@@ -272,7 +290,28 @@ The trio remains cautious, uncommitted, or not yet useful enough to justify deep
           </div>
         )}
 
-        <article className="story-text">
+        {memoriesOpen && (
+          <section id="encounter-memories" className="memory-journal" aria-label="Encounter memories">
+            <h2>What you remember</h2>
+            {(state.memories ?? []).length === 0 ? (
+              <p>No encounters recorded yet.</p>
+            ) : (
+              <ul>
+                {[...state.memories].reverse().map((memory) => (
+                  <li key={memory.id}>
+                    <strong>{memory.actor}</strong>
+                    {memory.elapsedHour !== null && (
+                      <span className="memory-time"> · Day {Math.floor(memory.elapsedHour / 24) + 1}</span>
+                    )}
+                    <p>{renderText(memory.description)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        <article className="story-text" key={scene.id}>
           {scene.speaker && (
             <div className="speaker">{renderText(scene.speaker)}</div>
           )}
@@ -284,13 +323,17 @@ The trio remains cautious, uncommitted, or not yet useful enough to justify deep
         {!scene.isEnding && availableChoices.length > 0 && (
           <div className="story-choices">
             {availableChoices.map((choice) => (
-              <button
+              <a
                 key={choice.id}
                 className="story-choice"
-                onClick={() => handleChoice(choice.id)}
+                href={pagePath(choice.nextSceneId)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  handleChoice(choice.id);
+                }}
               >
                 {renderText(choice.label)}
-              </button>
+              </a>
             ))}
           </div>
         )}

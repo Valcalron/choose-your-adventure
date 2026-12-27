@@ -425,3 +425,14 @@ select:focus {
     padding: 20px;
   }
 }
+
+
+/* Choices are page links; the engine resolves them before navigation. */
+a.story-choice { display: block; text-decoration: none; }
+a.story-choice:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.memory-journal { border: 1px solid #334155; border-radius: 12px; padding: 16px; margin: 16px 0; background: #0f172a; }
+.memory-journal h2 { margin: 0 0 12px; font-size: 1.15rem; }
+.memory-journal ul { list-style: none; padding: 0; margin: 0; }
+.memory-journal li + li { border-top: 1px solid #334155; padding-top: 12px; margin-top: 12px; }
+.memory-journal li p { margin: 4px 0 0; }
+.memory-time { color: #94a3b8; font-size: .9rem; }
